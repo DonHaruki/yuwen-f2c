@@ -319,6 +319,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var btn = card && card.querySelector(".notice-more");
         if (btn && body.scrollHeight <= body.clientHeight + 4) {
           btn.classList.add("is-hidden");
+          card.classList.add("is-open");
         }
       });
     });

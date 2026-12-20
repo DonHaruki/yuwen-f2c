@@ -1,0 +1,29 @@
+{
+  "forbidden_all_tokens": [
+    "EXAMPLE_STUDENT_ID",
+    "EXAMPLE_PRIVATE_ADDRESS"
+  ],
+  "restricted_file_tokens": [
+    "EXAMPLE_INTERNAL_NAME"
+  ],
+  "public_text_replacements": [
+    ["EXAMPLE_OLD_TEXT", "EXAMPLE_NEW_TEXT"]
+  ],
+  "chronicle_skip": [
+    "EXAMPLE_SKIP_KEYWORD"
+  ],
+  "chronicle_replacements": [
+    ["EXAMPLE_REAL_NAME", "EXAMPLE_ALIAS"]
+  ],
+  "keyword_strip_terms": [
+    "EXAMPLE_PRIVATE_KEYWORD"
+  ],
+  "skip_theme_terms": [
+    "EXAMPLE_PRIVATE_THEME"
+  ],
+  "skip_group_names": [
+    "EXAMPLE_EXCLUDED_GROUP"
+  ],
+  "essay_skip_token": "",
+  "essay_strip_sentence": ""
+}

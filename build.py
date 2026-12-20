@@ -2,26 +2,32 @@
 """
 build.py — 21语教 F & C 班大学四年纪念站数据构建脚本
 
-只读知识库 E:\\启蒙（不创建、不改写、不删除库内任何文件）。
+只读本地知识库（通过环境变量 YUWEN_VAULT 指定，不创建、不改写、不删除库内任何文件）。
 仅输出：
   - site/assets/data.js
   - 班级站复查清单.txt（仅留本机核对，严禁提交到 GitHub）
 """
 from __future__ import annotations
 
-import base64
 import html
 import json
+import os
 import re
-import zlib
 from datetime import date
 from pathlib import Path
 
-_PACKED_BUILD_RULES = 'c-pO0ZBHUs6#grOPi@jRqOnc;b^k)YnT@+OBsFVYBR1KlX)+)RC@>?SyuS*l$eSzRFvGxq(R<Fl^U1%^a|aij?Y5gHP3FVRd3nxro;m0I?%w!$_wDxP#+G;8_hxg){ex@G4ZQ>$wwZY@dQ+yyT`S+;2lrj}b%yU>Fe{1rmFQO8U%A{+zrbJ)-<#MUxL=at8En_Pv-Ntz`-^vb&nH3G+>ev+y;2afEYn+jT4!bhv^ex{Fw?{E2{YSFuak=z2G0fIw0W--A14u6MnbQ-*|-daOJ-GY=(i`Ps48MOu(LJr=Ugv-bYVP!<pvhYc6z{!1kdZBb|G`a4=%t+Ntii+Fs`WwrpIh0K-D2?ekRi?4w}x5TbNY%)MEPhLGi=kgy}guIifcfZrHTQwOeV|2G~BgYZ|?om4)sI+ckRI*)Yt~B08kEI622m9E>|s7t|<pnsAXKeX!;iy%Xq<ArYlUseNt+F|08?X;;V4tzt!oe9e*m|0DEIB*^}6Bph9AMI$3K>YzsEE|IEYHp#W7q*07B-Qwzze1Cxbh!WAjzRt$ZJ5lBria2WXP6RYb2_s2}9-yjG2^tHR$KztA1@U7(xgrO%G|}@*J^oH)4nTADX^eU50%_jP;>SQdgZcsKgTWcxH84HGa0@#%P|sl+od19*b{e0Fb3h-IqvaJC50*Wm*TJ(8o@Pbh{R^&kxH$nWjKgEm3vx4wr2^iBP@&nr{KE6)H}AH556ZEK?qi`XOa3){5%}bGDm_l**wBAlh;1toT4Fp)LuMcaZgij$5dNH9*CZk(EM&4nF>*-ZdQWK|K=VLLpUr&)&5b5BENoXX-GEqFLXSsGr>!LQOm1cgmZ!=jGS8p!>&o*c%c_wWg+l#`2JY3;>eox(y`n*Tp8xs)v!`~tOJH{398<l;-64tRZHifj))|U4m<rtuh#f&+B`*~EcG53~BgmKJ1XZeXs0#`=!_16fp#@fgatTBZwQ-2OQ`#H4MP$Twg%=fQjA>4uVEZb}hPZ#bxJB~Ld40auzc~kUeedlX?>1dH_p)bob!lbEv%LDP`#EH9mtuT$1-;uFUKu7i*U#)C-K`PyQ)1tOdfE1eAl!#gg;_CZ+|K`rWT+-Y;7TY_F$>AP@!#=Q!y$G|D?%T|keBHxW<)^`6Ky_?O9Ztgx>s~d>4IULQev13N!{~PHg4L@LlJ86;D}9fSco9e7+g{oZ<I(YJ3pmnAC!P>W9QeOwl+7`_q^}+K5^6S%q`xOK@aeD+o9EwXQW%QThY1n&T7tsx+ONQJXz<r!?FL@%$I-s3BIjLg8'
-_BUILD_RULES = json.loads(zlib.decompress(base64.b85decode(_PACKED_BUILD_RULES)).decode('utf-8'))
-
 ROOT = Path(__file__).resolve().parent
-VAULT = Path(r"E:\启蒙")
+_LOCAL_RULES_PATH = ROOT / ".privacy_patterns.local.json"
+
+
+def _load_build_rules() -> dict:
+    if _LOCAL_RULES_PATH.is_file():
+        return json.loads(_LOCAL_RULES_PATH.read_text(encoding="utf-8"))
+    return {}
+
+
+_BUILD_RULES = _load_build_rules()
+VAULT = Path(os.environ.get("YUWEN_VAULT", "./vault"))
 OUT_JS = ROOT / "site" / "assets" / "data.js"
 OUT_AUDIT = ROOT / "班级站复查清单.txt"
 
@@ -92,11 +98,11 @@ BLOCK_FILE_TERMS = (
     "切勿外传", "切勿挂网", "成绩", "补考", "缓考", "重修", "挂科",
     "联系方式", "学号", "名单", "未提交", "检测列表", "报名表",
     "综合测评", "请假", "信息表", "信息修改表", "流水号",
-    "是否符合单独指导", "董明康", "梁译尹", "陈永乐", "作业6.1", "作业6.11",
+    "是否符合单独指导",
     "勿外传", "勿外傳", "分数", "得分", "得A", "学生详情", "报名统计",
     "修改表", "心理晴雨表", "分配", "分组", "分班", "座位表", "表扬榜",
     "答辩安排", "实践作业主题",
-)
+) + tuple(str(x) for x in _BUILD_RULES.get("restricted_file_tokens", []) if x)
 
 VIDEO_META = {
     "BV1D54y1W73h": (
@@ -117,7 +123,7 @@ VIDEO_META = {
     ),
 }
 
-# 修复部分内容错误，移除“大愚治水”的错误描述
+# 按本地规则过滤不公开群组
 # 自动按 theme 归档照片
 PHOTOS = [
     # F班影像
@@ -149,7 +155,7 @@ def sanitize_public_text(text: str) -> str:
     text = re.sub(r"\[\[([^\]|]+)\|([^\]]+)\]\]", r"\2", text)
     text = re.sub(r"\[\[([^\]]+)\]\]", r"\1", text)
     text = re.sub(r"([\u4e00-\u9fa5]{2,4})\s+\d{1,2}\.\d{1,3}", r"\1", text)
-    for src_s, dst_s in _BUILD_RULES["public_text_replacements"]:
+    for src_s, dst_s in _BUILD_RULES.get("public_text_replacements", []):
         text = text.replace(src_s, dst_s)
     return text
 
@@ -354,7 +360,8 @@ def build_chronicle() -> tuple[list[dict], list[dict]]:
 
             if cur_vol and t.startswith("> **关键词**："):
                 kw_str = t.split("：", 1)[1].strip()
-                kw_str = kw_str.replace("狮岭代课与39℃高烧、", "").replace("、狮岭代课与39℃高烧", "")
+                for strip_kw in _BUILD_RULES.get("keyword_strip_terms", []):
+                    kw_str = kw_str.replace(f"{strip_kw}、", "").replace(f"、{strip_kw}", "").replace(strip_kw, "")
                 kw_str = sanitize_public_text(kw_str)
                 cur_vol["keywords"] = [k.strip() for k in kw_str.split("、") if k.strip()]
                 i += 1
@@ -372,10 +379,10 @@ def build_chronicle() -> tuple[list[dict], list[dict]]:
                     i += 1
                 full_block = "\n".join(block)
 
-                if any(k in full_block for k in _BUILD_RULES["chronicle_skip"]):
+                if any(k in full_block for k in _BUILD_RULES.get("chronicle_skip", [])):
                     continue
 
-                for src_s, dst_s in _BUILD_RULES["chronicle_replacements"]:
+                for src_s, dst_s in _BUILD_RULES.get("chronicle_replacements", []):
                     full_block = full_block.replace(src_s, dst_s)
 
                 first_line = block[0]
@@ -411,7 +418,7 @@ def build_chronicle() -> tuple[list[dict], list[dict]]:
                 cells = _split_pipe_row(t)
                 if len(cells) >= 3:
                     raw_name = cells[0].replace("**", "").strip()
-                    if "个人与情感主线" in raw_name:
+                    if any(k in raw_name for k in _BUILD_RULES.get("skip_theme_terms", [])):
                         i += 1
                         continue
                     clean_name = re.sub(r"^\d+\.\s*", "", raw_name)
@@ -480,7 +487,7 @@ def build_archive() -> dict:
             cells = _split_pipe_row(t)
             if len(cells) >= 6 and cells[0] == "群聊":
                 name = cells[1].replace("**", "").strip()
-                if name == "大愚治水":
+                if name in _BUILD_RULES.get("skip_group_names", []):
                     continue
                 public_group_names.add(name)
                 groups.append({
@@ -608,9 +615,12 @@ def build_essays() -> list[dict]:
             if not cleaned and not dropped_dup_title and t in (title, "《藤野先生》文本分析"):
                 dropped_dup_title = True
                 continue
-            if _BUILD_RULES["essay_skip_token"] in t:
+            skip_tok = _BUILD_RULES.get("essay_skip_token", "")
+            if skip_tok and skip_tok in t:
                 continue
-            ln = ln.replace(_BUILD_RULES["essay_strip_sentence"], "")
+            strip_sent = _BUILD_RULES.get("essay_strip_sentence", "")
+            if strip_sent:
+                ln = ln.replace(strip_sent, "")
             cleaned.append(ln.rstrip())
 
         while cleaned and not cleaned[0].strip():
@@ -651,7 +661,7 @@ def write_checklist(
         "",
         "== 站点规模统计 ==",
         f"  编年卷数：{len(chronicle)} 卷（共 {sum(len(v['events']) for v in chronicle)} 条大事记）",
-        f"  集体专题：{len(themes)} 项（已剔除「个人与情感主线」）",
+        f"  集体专题：{len(themes)} 项（已按本地规则过滤私人专题）",
         f"  文存篇目：{len(essays)} 篇",
         f"  公开群聊：{len(archive['groups'])} 个（共 {sum(g['messages'] for g in archive['groups'])} 条消息、{sum(g['files'] for g in archive['groups'])} 份文件，已剔除全部 8 个私聊）",
         f"  学期脉络：{len(archive['semesters'])} 个学期",
@@ -667,7 +677,7 @@ def write_checklist(
         "",
         "== 已按方案排除 ==",
         "  - 毕业典礼.md / 牡丹亭讲稿.md / 原 AI 复盘稿（已用事实修正版 xuewei-4years.md 替代）",
-        "  - 全部私聊记录、对账分册、阳实材料、学号、生日后缀、网盘提取码与协作表格链接",
+        "  - 全部私聊记录、对账分册、实习学校材料、学号、生日后缀、网盘提取码与协作表格链接",
         "  - 10~12 类教务/班务/个人文件明细，及含成绩/补考/名单/切勿挂网字样文件",
         "",
         "核对命令：audit.py --site",
