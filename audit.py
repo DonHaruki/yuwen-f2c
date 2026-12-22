@@ -4,11 +4,13 @@ audit.py — 21语教 F & C 班纪念站安全与隐私检查脚本
 
 用法：
     python audit.py --site
+    python audit.py --site --show-details  # 仅本地排查，勿分享输出
 
 可选本地私有规则文件：.privacy_patterns.local.json（已加入 .gitignore，不随公开仓库提交）
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -54,7 +56,13 @@ def load_local_rules() -> tuple[tuple[str, ...], tuple[str, ...], bool]:
     return forbidden, restricted, True
 
 
-def _scan_text(label: str, text: str, forbidden_tokens: tuple[str, ...], violations: list[str]) -> None:
+def _violation(label: str, location: str, detail: str, show_details: bool) -> str:
+    """Return non-sensitive audit output by default; details are local opt-in."""
+    result = f"[{label}] {location}"
+    return f"{result} -> {detail}" if show_details else result
+
+
+def _scan_text(label: str, text: str, forbidden_tokens: tuple[str, ...], violations: list[str], show_details: bool = False) -> None:
     text_lower = text.lower()
     for tok in forbidden_tokens:
         tok_lower = tok.lower()
@@ -64,16 +72,16 @@ def _scan_text(label: str, text: str, forbidden_tokens: tuple[str, ...], violati
             if idx < 0:
                 break
             snippet = text[max(0, idx - 24):idx + len(tok) + 24]
-            violations.append(f"[{label} 禁词] {tok!r} -> …{snippet}…")
+            violations.append(_violation(f"{label} 禁词", f"检查文本字符偏移 {idx}", f"{tok!r} -> …{snippet}…", show_details))
             start = idx + len(tok)
 
     for rule_name, rx in GENERIC_FORBIDDEN_PATTERNS:
         for m in rx.finditer(text):
             snippet = text[max(0, m.start() - 16):m.end() + 16]
-            violations.append(f"[{label} {rule_name}] {m.group(0)!r} -> …{snippet}…")
+            violations.append(_violation(f"{label} {rule_name}", f"检查文本字符偏移 {m.start()}", f"{m.group(0)!r} -> …{snippet}…", show_details))
 
 
-def audit_site() -> int:
+def audit_site(show_details: bool = False) -> int:
     local_forbidden, local_restricted, has_local = load_local_rules()
     if not has_local:
         print(f"WARN: 未找到 {LOCAL_RULES_PATH.name}，仅执行通用隐私与格式规则检查。")
@@ -96,18 +104,18 @@ def audit_site() -> int:
     flat = json.dumps(data, ensure_ascii=False)
     violations: list[str] = []
 
-    _scan_text("data.js", flat, local_forbidden, violations)
+    _scan_text("data.js", flat, local_forbidden, violations, show_details)
 
     for m in BIRTHDAY_NAME_RE.finditer(flat):
         snippet = flat[max(0, m.start() - 16):m.end() + 16]
-        violations.append(f"[data.js 姓名生日后缀] {m.group(0)!r} -> …{snippet}…")
+        violations.append(_violation("data.js 姓名生日后缀", f"检查文本字符偏移 {m.start()}", f"{m.group(0)!r} -> …{snippet}…", show_details))
 
-    for fitem in data.get("archive", {}).get("files", []):
+    for file_index, fitem in enumerate(data.get("archive", {}).get("files", []), start=1):
         fn = fitem.get("filename", "")
         fn_lower = fn.lower()
         for tok in restricted_tokens:
             if tok.lower() in fn_lower:
-                violations.append(f"[受限文件名] {tok!r} in {fn!r}")
+                violations.append(_violation("受限文件名", f"档案文件记录 #{file_index}", f"{tok!r} in {fn!r}", show_details))
 
     sched_count = 0
     if SCHED_JS.exists():
@@ -119,13 +127,13 @@ def audit_site() -> int:
             sdata = json.loads(sm.group(1))
             sched_count = len(sdata.get("entries", []))
             sflat = json.dumps(sdata, ensure_ascii=False)
-            _scan_text("schedule_data.js", sflat, local_forbidden, violations)
+            _scan_text("schedule_data.js", sflat, local_forbidden, violations, show_details)
             for m in BIRTHDAY_NAME_RE.finditer(sflat):
                 prefix_word = m.group(0).split()[0]
                 if prefix_word in SCHED_NON_NAME_PREFIXES:
                     continue
                 snippet = sflat[max(0, m.start() - 16):m.end() + 16]
-                violations.append(f"[schedule_data.js 姓名生日后缀] {m.group(0)!r} -> …{snippet}…")
+                violations.append(_violation("schedule_data.js 姓名生日后缀", f"检查文本字符偏移 {m.start()}", f"{m.group(0)!r} -> …{snippet}…", show_details))
 
     if violations:
         for v in violations:
@@ -144,4 +152,10 @@ def audit_site() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(audit_site())
+    parser = argparse.ArgumentParser(description="纪念站安全与隐私检查")
+    parser.add_argument("--site", action="store_true", help="执行站点审计（默认）")
+    parser.add_argument("--show-details", action="store_true", help="仅在本地排查时显示匹配内容，勿分享输出")
+    args = parser.parse_args()
+    if args.show_details:
+        print("WARN: 当前启用详细模式，输出可能含隐私信息，请勿分享日志。", file=sys.stderr)
+    sys.exit(audit_site(show_details=args.show_details))
